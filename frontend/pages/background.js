@@ -1,5 +1,10 @@
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.action === "capture_and_open_scan_window") {
+    if (!sender.tab?.url?.startsWith("https://mail.google.com/")) {
+      sendResponse({ success: false });
+      return;
+    }
+
     chrome.tabs.captureVisibleTab(
       sender.tab.windowId,
       { format: "jpeg", quality: 85 },
@@ -10,17 +15,23 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           return;
         }
 
-        chrome.storage.local.set({ latestScreenshot: dataUrl }, () => {
-          chrome.windows.create({
-            url: chrome.runtime.getURL("result.html"),
-            type: "popup",
-            width: 800,
-            height: 700
-          });
-          sendResponse({ success: true });
-        });
+        chrome.storage.local.set(
+          {
+            latestScreenshot: dataUrl,
+            latestCrop: { rect: message.rect, viewport: message.viewport }
+          },
+          () => {
+            chrome.windows.create({
+              url: chrome.runtime.getURL("result.html"),
+              type: "popup",
+              width: 800,
+              height: 700
+            });
+            sendResponse({ success: true });
+          }
+        );
       }
     );
-    return true; // keep sendResponse alive asynchronously
+    return true;
   }
 });

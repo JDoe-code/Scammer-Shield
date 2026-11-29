@@ -1,13 +1,11 @@
 {
   "name": "ScammerShield Scanner",
-  "description": "Injects a floating scanner button directly into Gmail.",
+  "description": "Scan the open Gmail email for scams.",
   "version": "1.0",
   "manifest_version": 3,
   "permissions": ["storage"],
   "host_permissions": ["<all_urls>"],
-  "background": {
-    "service_worker": "background.js"
-  },
+  "background": { "service_worker": "background.js" },
   "content_scripts": [
     {
       "matches": ["https://mail.google.com/*"],

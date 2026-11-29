@@ -1,11 +1,10 @@
 html, body {
   margin: 0;
   font-family: "Lato", system-ui, sans-serif;
-  background: #030b14; /* deepest color, so overscroll never flashes a lighter shade */
+  background: #030b14;
   color: #f5e6ca;
 }
 
-/* Surface: the screenshot sits in the light water */
 .screenshot-area {
   background: #4da8da;
   padding: 8px;
@@ -51,17 +50,10 @@ html, body {
   display: block;
 }
 
-/* Depth: starts at the wave color and gets darker the further you scroll */
 .text-area {
   min-height: 70vh;
   padding: 8px 20px 60px;
-  background: linear-gradient(
-    to bottom,
-    #13405c 0%,
-    #0d2e45 35%,
-    #071c2e 70%,
-    #030b14 100%
-  );
+  background: linear-gradient(to bottom, #13405c 0%, #0d2e45 35%, #071c2e 70%, #030b14 100%);
 }
 
 #result-text {
@@ -69,7 +61,6 @@ html, body {
   white-space: pre-wrap;
 }
 
-/* Wave animation */
 .parallax > use {
   animation: move-forever 25s cubic-bezier(0.55, 0.5, 0.45, 0.5) infinite;
 }

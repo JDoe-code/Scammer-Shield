@@ -1,5 +1,4 @@
 function isEmailOpen() {
-  // An open email has a message body inside Gmail's main pane
   return !!document.querySelector('div[role="main"] .a3s');
 }
 
@@ -7,6 +6,64 @@ function updateButtonVisibility() {
   const container = document.querySelector(".right-corder-container");
   if (!container) return;
   container.classList.toggle("scanner-hidden", !isEmailOpen());
+}
+
+// Gmail sometimes wraps outbound links as https://www.google.com/url?q=<real target>
+function unwrapGmailUrl(href) {
+  try {
+    const u = new URL(href);
+    if (u.hostname.endsWith("google.com") && u.pathname === "/url") {
+      return u.searchParams.get("q") || u.searchParams.get("url") || href;
+    }
+  } catch (_) {}
+  return href;
+}
+
+// Reads the sender, subject, body text and links of the newest open message.
+// Uses Gmail's internal class names (.a3s, span.gD, h2.hP), which can change,
+// so every lookup is optional and the screenshot/OCR path stays as a fallback.
+function extractEmail() {
+  try {
+    const bodies = document.querySelectorAll('div[role="main"] .a3s');
+    const body = bodies[bodies.length - 1];
+    if (!body) return null;
+
+    const senders = document.querySelectorAll('div[role="main"] span.gD[email]');
+    const sender = senders[senders.length - 1];
+
+    // Temporarily hide quoted replies so only the new message text is read.
+    const quotes = [...body.querySelectorAll(".gmail_quote")];
+    const saved = quotes.map((q) => q.style.display);
+    quotes.forEach((q) => q.style.setProperty("display", "none", "important"));
+    let text = "";
+    try {
+      text = body.innerText || "";
+    } finally {
+      quotes.forEach((q, i) => {
+        q.style.display = saved[i];
+      });
+    }
+
+    const links = [...body.querySelectorAll("a[href]")]
+      .filter((a) => !a.closest(".gmail_quote"))
+      .map((a) => ({
+        text: (a.innerText || a.getAttribute("aria-label") || "").trim().slice(0, 200),
+        href: unwrapGmailUrl(a.href)
+      }))
+      .filter((l) => /^https?:/i.test(l.href))
+      .slice(0, 100);
+
+    return {
+      subject: document.querySelector("h2.hP")?.innerText || "",
+      sender_name: sender?.getAttribute("name") || "",
+      sender_email: sender?.getAttribute("email") || "",
+      body: text.slice(0, 20000),
+      links
+    };
+  } catch (error) {
+    console.warn("Could not read email from the page:", error);
+    return null;
+  }
 }
 
 function injectScannerButton() {
@@ -31,22 +88,16 @@ function injectScannerButton() {
   container.appendChild(button);
   document.body.appendChild(container);
 
-  button.addEventListener("mouseenter", () => {
-    longText.classList.add("show-long-text");
-  });
-
-  button.addEventListener("mouseleave", () => {
-    longText.classList.remove("show-long-text");
-  });
-
   button.addEventListener("click", async () => {
     if (!chrome.runtime?.id) {
       console.warn("Extension context invalidated. Please refresh Gmail.");
       return;
     }
 
-    container.style.setProperty("display", "none", "important");
+    // Read the DOM data first, while the page is untouched.
+    const email = extractEmail();
 
+    container.style.setProperty("display", "none", "important");
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     await new Promise((r) => setTimeout(r, 150));
 
@@ -60,7 +111,8 @@ function injectScannerButton() {
       await chrome.runtime.sendMessage({
         action: "capture_and_open_scan_window",
         rect: { left: r.left, top: r.top, right: r.right, bottom: r.bottom },
-        viewport: { w: window.innerWidth, h: window.innerHeight }
+        viewport: { w: window.innerWidth, h: window.innerHeight },
+        email
       });
     } catch (error) {
       console.error("Failed to start scan:", error);
@@ -78,19 +130,16 @@ if (document.readyState === "loading") {
   injectScannerButton();
 }
 
-// Gmail is a single-page app, so re-check whenever the page changes.
-// The check is debounced because Gmail updates its DOM constantly.
 let checkTimer = null;
 function scheduleCheck() {
   clearTimeout(checkTimer);
   checkTimer = setTimeout(() => {
-    injectScannerButton();        // re-add the button if Gmail removed it
+    injectScannerButton();
     updateButtonVisibility();
   }, 150);
 }
 
 window.addEventListener("hashchange", scheduleCheck);
-
 const observer = new MutationObserver(scheduleCheck);
 if (document.body) {
   observer.observe(document.body, { childList: true, subtree: true });
