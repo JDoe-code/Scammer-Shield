@@ -5,8 +5,9 @@ import pandas as pd
 import requests
 
 
-def _load_ocr_module(ocr_script_path: str = "OCR.py"):
-    path = Path(ocr_script_path)
+def _load_ocr_module(ocr_script_path: str | None = None):
+    # Find OCR.py next to this file, so it works no matter which folder you run from
+    path = Path(ocr_script_path) if ocr_script_path else Path(__file__).resolve().parent / "OCR.py"
     spec = importlib.util.spec_from_file_location("scammer_shield_ocr", path)
     if spec is None or spec.loader is None:
         raise ImportError(f"Could not load OCR module from {path}")
