@@ -4,6 +4,7 @@ import joblib
 import pandas as pd
 import requests
 
+#Backend to Front End connection 
 
 def _load_ocr_module(ocr_script_path: str = "Backend/OCR.py"):
     path = Path(ocr_script_path)

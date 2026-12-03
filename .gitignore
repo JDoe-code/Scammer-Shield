@@ -144,3 +144,10 @@ dist
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
+
+__pycache__/
+*.pyc
+tessdata_best/
+models/*.joblib
+models/*.sha256
+data/ocr_results*
