@@ -59,7 +59,7 @@ from sklearn.pipeline import FeatureUnion, make_pipeline
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from scam_features import clean_text  # noqa: E402
 from scam_analyzer import SCAM_THRESHOLD, SUSPICIOUS_THRESHOLD, combine  # noqa: E402
-from naive_bayes_scanner import _WHY, build_documents, make_nb, top_indicators  # noqa: E402
+from Backend.naive_bayes_scanner import _WHY, build_documents, make_nb, top_indicators  # noqa: E402
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = PROJECT_DIR / "data" / "done"

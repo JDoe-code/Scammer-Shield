@@ -19,7 +19,7 @@ from sklearn.metrics import accuracy_score, classification_report, confusion_mat
 
 # Shared Scammer-Shield code: the same features and decision rules the scanner uses
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from naive_bayes_scanner import _WHY, build_document, make_nb, top_indicators  # noqa: E402
+from Backend.naive_bayes_scanner import _WHY, build_document, make_nb, top_indicators  # noqa: E402
 from scam_analyzer import SCAM_THRESHOLD, SUSPICIOUS_THRESHOLD, combine  # noqa: E402
 
 # --- Settings for the improved model (NB+) ---
