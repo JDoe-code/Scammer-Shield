@@ -1,0 +1,17 @@
+{
+  "name": "ScammerShield Scanner",
+  "description": "Scan the open Gmail email for scams.",
+  "version": "1.0",
+  "manifest_version": 3,
+  "permissions": ["storage"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://mail.google.com/*"],
+      "css": ["style.css"],
+      "js": ["index.js"],
+      "run_at": "document_end"
+    }
+  ]
+}

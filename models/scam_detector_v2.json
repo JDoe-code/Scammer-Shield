@@ -1,0 +1,12 @@
+{
+  "trained_at": "2026-12-04 16:31:29",
+  "n_emails": 101070,
+  "sources": [
+    "2",
+    "assassin",
+    "misc",
+    "trec06"
+  ],
+  "model": "word(1-2gram)+char_wb(3-5) TF-IDF + LogisticRegression(balanced)",
+  "sha256": "0ffc6028914afdd196ce2ab21eeb5d9e0a3f3a264f7c716723c46449d4b14f9e"
+}

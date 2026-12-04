@@ -1,0 +1,20 @@
+{
+  "trained_at": "2026-12-04 16:31:29",
+  "n_emails": 101070,
+  "sources": [
+    "2",
+    "assassin",
+    "misc",
+    "trec06"
+  ],
+  "alpha": 0.1,
+  "decision": {
+    "nb_weight": 0.5,
+    "scam_threshold_in_use": 60,
+    "suggested_threshold": 56,
+    "false_alarm_rate_at_suggested": 0.008401363240072917,
+    "scams_caught_at_suggested": 0.9802553639594577
+  },
+  "model": "TF-IDF(1-2gram words + ind_* key indicators) + ComplementNB, sigmoid-calibrated",
+  "sha256": "bd2db141fb81e4b0b520b1507ec693525dd0d8991ffb6a607e4bf83e65132758"
+}
