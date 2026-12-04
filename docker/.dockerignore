@@ -1,0 +1,6 @@
+data/
+rendered_email_screenshots/
+__pycache__/
+*.pyc
+.git/
+.venv/
