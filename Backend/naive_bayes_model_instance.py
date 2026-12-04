@@ -4,10 +4,10 @@ import joblib
 import pandas as pd
 import requests
 
+#Backend to Front End connection 
 
-def _load_ocr_module(ocr_script_path: str | None = None):
-    # Find OCR.py next to this file, so it works no matter which folder you run from
-    path = Path(ocr_script_path) if ocr_script_path else Path(__file__).resolve().parent / "OCR.py"
+def _load_ocr_module(ocr_script_path: str = "Backend/OCR.py"):
+    path = Path(ocr_script_path)
     spec = importlib.util.spec_from_file_location("scammer_shield_ocr", path)
     if spec is None or spec.loader is None:
         raise ImportError(f"Could not load OCR module from {path}")
@@ -27,23 +27,19 @@ def get_top_reasons(pipeline, text_for_model: str, predicted_label: str, top_n: 
     if tfidf_row.nnz == 0:
         return []
 
-    classes = list(nb_clf.classes_)
-    phish_idx = classes.index("phishing")
-    legit_idx = classes.index("legit")
+    class_idx = list(nb_clf.classes_).index(predicted_label)
     feature_names = vectorizer.get_feature_names_out()
+    log_probs = nb_clf.feature_log_prob_[class_idx]
 
     scored = []
     for col_idx, tfidf_val in zip(tfidf_row.col, tfidf_row.data):
-        # Positive = leans phishing; Negative = leans legit
-        log_ratio = nb_clf.feature_log_prob_[phish_idx][col_idx] - nb_clf.feature_log_prob_[legit_idx][col_idx]
-        contribution = float(tfidf_val * log_ratio)
-        if (predicted_label == "phishing" and contribution > 0) or (predicted_label == "legit" and contribution < 0):
-            scored.append({
-                "token": str(feature_names[col_idx]),
-                "tfidf": round(float(tfidf_val), 4),
-                "log_prob": round(float(nb_clf.feature_log_prob_[phish_idx][col_idx]), 4),
-                "contribution_score": round(abs(contribution), 4),
-            })
+        score = float(tfidf_val * (-1.0 / log_probs[col_idx])) if log_probs[col_idx] < 0 else 0.0
+        scored.append({
+            "token": str(feature_names[col_idx]),
+            "tfidf": round(float(tfidf_val), 4),
+            "log_prob": round(float(log_probs[col_idx]), 4),
+            "contribution_score": round(score, 4),
+        })
 
     scored.sort(key=lambda item: item["contribution_score"], reverse=True)
     return scored[:top_n]

@@ -18,7 +18,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         chrome.storage.local.set(
           {
             latestScreenshot: dataUrl,
-            latestCrop: { rect: message.rect, viewport: message.viewport }
+            latestCrop: { rect: message.rect, viewport: message.viewport },
+            latestEmail: message.email || null
           },
           () => {
             chrome.windows.create({

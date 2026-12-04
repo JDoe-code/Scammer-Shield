@@ -97,15 +97,26 @@ function injectScannerButton() {
     // Read the DOM data first, while the page is untouched.
     const email = extractEmail();
 
+    // Crop to just the message body (.a3s): no header, time, reply/forward buttons or smart replies.
+    const bodies = document.querySelectorAll('div[role="main"] .a3s');
+    const target =
+      bodies[bodies.length - 1] ||
+      document.querySelector('div[role="main"]') ||
+      document.body;
+    target.scrollIntoView({ block: "nearest" }); // bring the body fully on screen if it fits
+
     container.style.setProperty("display", "none", "important");
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     await new Promise((r) => setTimeout(r, 150));
 
-    const target =
-      document.querySelector('div[role="main"]') ||
-      document.querySelector(".a3s") ||
-      document.body;
-    const r = target.getBoundingClientRect();
+    const box = target.getBoundingClientRect();
+    const pad = 8; // a little breathing room around the text
+    const r = {
+      left: box.left - pad,
+      top: box.top - pad,
+      right: box.right + pad,
+      bottom: box.bottom + pad
+    };
 
     try {
       await chrome.runtime.sendMessage({

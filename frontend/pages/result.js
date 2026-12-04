@@ -64,12 +64,13 @@ function showResult(data) {
   resultText.append(list);
 
   const details = el("details", "extracted");
-  details.append(el("summary", "", "Extracted text"));
+  const from = data.source === "page" ? "read from the Gmail page" : "read from the screenshot";
+  details.append(el("summary", "", `Extracted text (${from})`));
   details.append(el("pre", "", data.text || "No text found."));
   resultText.append(details);
 }
 
-chrome.storage.local.get(["latestScreenshot", "latestCrop"], async ({ latestScreenshot, latestCrop }) => {
+chrome.storage.local.get(["latestScreenshot", "latestCrop", "latestEmail"], async ({ latestScreenshot, latestCrop, latestEmail }) => {
   if (!latestScreenshot) {
     img.hidden = true;
     document.getElementById("empty").hidden = false;
@@ -84,7 +85,7 @@ chrome.storage.local.get(["latestScreenshot", "latestCrop"], async ({ latestScre
     const blob = canvas
       ? await new Promise((r) => canvas.toBlob(r, "image/jpeg", 0.9))
       : await (await fetch(latestScreenshot)).blob();
-    showResult(await sendToBackend(blob));
+    showResult(await sendToBackend(blob, latestEmail));
   } catch (err) {
     console.error("OCR request failed:", err);
     resultText.textContent = "Couldn't reach the scanner. Is the server running?";

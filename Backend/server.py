@@ -1,28 +1,41 @@
-"""Web endpoint: Gmail page text (or screenshot OCR) -> Naive Bayes + red flags + link checks -> verdict."""
+"""Web endpoint: Gmail page text (or screenshot OCR) -> v2 NB/LR ensemble + red flags + link checks -> verdict."""
+import importlib.util
 import io
 import json
 import os
 import re
+import sys
 import tempfile
 from pathlib import Path
 from urllib.parse import urlparse
 
-os.chdir(Path(__file__).resolve().parent)
+HERE = Path(__file__).resolve().parent
+os.chdir(HERE)
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
 
-import joblib
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from PIL import Image
 
-from naive_bayes import OCR_MOD, analyze_ocr_text
+from naive_bayes_scanner import analyze_text as analyze_v2, load_models
 
-# models/ may sit next to this file or one level up (project root)
-HERE = Path(__file__).resolve().parent
-MODEL_PATH = next((p for p in (HERE / "models" / "scam_detector.pkl",
-                               HERE.parent / "models" / "scam_detector.pkl") if p.exists()),
-                  HERE / "models" / "scam_detector.pkl")
-MODEL = joblib.load(MODEL_PATH)
-print(f"Naive Bayes model loaded from {MODEL_PATH}")
+
+def _load_ocr_module():
+    path = HERE / "OCR.py"
+    spec = importlib.util.spec_from_file_location("scammer_shield_ocr", path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"Could not load OCR module from {path}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+OCR_MOD = _load_ocr_module()
+
+# Preload and SHA-256 verify v2 models at startup so missing files fail fast
+load_models()
+print("Scammer-Shield v2 models (NB+ & LR) verified and loaded.")
 
 app = FastAPI()
 
@@ -33,6 +46,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
 # ---------------------------------------------------------------- screenshot OCR
 def read_text(img: Image.Image) -> str:
     """Your OCR.py (Tesseract) if it is installed; otherwise RapidOCR from ocr_live.py."""
@@ -40,7 +54,7 @@ def read_text(img: Image.Image) -> str:
         path = f.name
     try:
         img.convert("RGB").save(path)
-        return OCR_MOD.extract_text(path)  # OCR.extract_text takes a file path
+        return OCR_MOD.extract_text(path)
     except Exception as e:
         print(f"Tesseract OCR unavailable ({type(e).__name__}); using RapidOCR instead.")
         from ocr_live import extract_text_live
@@ -50,7 +64,6 @@ def read_text(img: Image.Image) -> str:
 
 
 # ---------------------------------------------------------------- text red flags
-# Behavioral & social-engineering patterns that legacy 2002-2006 datasets miss
 RED_FLAGS = [
     (r"\b(claim\s+(your\s+)?free|free\s+of\s+charge|give\s+away.*free)\b", 45, "Free reward / giveaway lure"),
     (r"\b(personal\s+info(rmation)?|credit\s+card|check\s+card|atm|pin|ssn|social\s+security(\s+number)?|account\s*#|account\s+number|routing\s+number|bank(ing)?\s+(details|information|info|account\s+(number|details))|password|login\s+details)\b", 55, "Requests sensitive banking, card, or personal credentials"),
@@ -78,7 +91,6 @@ SHORTENERS = {"bit.ly", "tinyurl.com", "t.co", "cutt.ly", "goo.gl", "is.gd", "ow
 RISKY_TLDS = {"zip", "top", "xyz", "click", "work", "country", "gq", "tk", "ml", "cf", "icu"}
 SECOND_LEVEL = {"co", "com", "org", "net", "ac", "gov", "edu"}
 
-# brand word -> registered-domain names that are legitimately that brand
 BRANDS = {
     "paypal": {"paypal"},
     "amazon": {"amazon", "amazonses", "amazonaws"},
@@ -113,7 +125,7 @@ def sld(host: str) -> str:
 
 def check_links(links):
     """Return (points, reasons) for suspicious links found in the email body."""
-    found = {}  # reason -> (points, example)
+    found = {}
     for link in links[:100]:
         if not isinstance(link, dict):
             continue
@@ -134,13 +146,11 @@ def check_links(links):
         if host.rsplit(".", 1)[-1] in RISKY_TLDS:
             found.setdefault("Link ends in a domain type often used for scams", (15, host))
 
-        # The visible text looks like a web address but the link goes somewhere else
         m = re.match(r"^(?:https?://)?((?:[a-z0-9-]+\.)+[a-z]{2,})(?:[/?#].*)?$", text.lower())
         if m and registered_domain(m.group(1)) != registered_domain(host):
             found.setdefault("Link text shows one address but goes to another",
                              (40, f"{m.group(1)} -> {host}"))
 
-        # Brand name inside a domain that isn't that brand's own
         parts = re.split(r"[.\-_]", host)
         for brand, ok in BRANDS.items():
             if brand in parts and sld(host) not in ok:
@@ -194,7 +204,9 @@ def check_org_signoff(raw_text, email):
         r"\b(President|Provost|Dean|Chancellor|Director|Registrar|Human\s+Resources|Payroll|"
         r"IT\s+(?:Help\s?desk|Department|Services)|Help\s?desk|Security\s+Team)\b[\s,\-\u2013\u2014]*"
         r"([A-Z][A-Za-z&.]+(?:\s[A-Z][A-Za-z&.]+){0,3}\s(?:University|College|Institute|Bank|Corporation))"
-        r"(?:\s*\(([A-Z]{2,6})\))?", raw_text)
+        r"(?:\s*\(([A-Z]{2,6})\))?",
+        raw_text,
+    )
     if not m:
         return 0, []
 
@@ -203,14 +215,13 @@ def check_org_signoff(raw_text, email):
     if acronym:
         tokens.append(acronym)
     domain = address.split("@", 1)[1]
-    domain_letters = re.sub(r"[^a-z]", "", sld(domain))  # registered name only: cmu.evil.com is not cmu
+    domain_letters = re.sub(r"[^a-z]", "", sld(domain))
     if any(t in domain_letters for t in tokens):
         return 0, []
 
     points = 40
     reasons = [f"Signed as {m.group(1)} of {org} but sent from {domain}"]
 
-    # A vague link (\"Click here\") that doesn't go to that organization's own site
     for link in (email.get("links") or [])[:50]:
         if not isinstance(link, dict) or not GENERIC_LINK_TEXT.match(str(link.get("text", "")).strip()):
             continue
@@ -232,14 +243,14 @@ def judge(raw_text: str, email=None) -> dict:
     if len(cleaned) < 15:
         return {"verdict": "Not enough text to judge", "score": 0, "reasons": []}
 
-    ml = analyze_ocr_text(raw_text, MODEL)
-    p_phish = ml["confidence"].get("phishing", 0.0)
-    ml_score = round(p_phish * 100)
+    v2 = analyze_v2(raw_text)
+    if v2.get("verdict") == "unreadable":
+        return {"verdict": "Not enough text to judge", "score": 0, "reasons": v2["reasons"]}
 
     flag_score = 0
-    reasons = []
+    reasons = list(v2["reasons"])
     for pattern, weight, label in RED_FLAGS:
-        if re.search(pattern, cleaned):
+        if re.search(pattern, cleaned) and label not in reasons:
             flag_score += weight
             reasons.append(label)
 
@@ -249,9 +260,11 @@ def judge(raw_text: str, email=None) -> dict:
         bank_points, bank_reasons = check_bank_impersonation(raw_text, email)
         org_points, org_reasons = check_org_signoff(raw_text, email)
         flag_score += link_points + sender_points + bank_points + org_points
-        reasons += sender_reasons + bank_reasons + org_reasons + link_reasons
+        for r in sender_reasons + bank_reasons + org_reasons + link_reasons:
+            if r not in reasons:
+                reasons.append(r)
 
-    score = min(100, max(ml_score, flag_score))
+    score = min(100, max(v2["risk_score"], flag_score))
 
     if score >= 60:
         verdict = "Likely a scam"
@@ -260,10 +273,14 @@ def judge(raw_text: str, email=None) -> dict:
     else:
         verdict = "No strong warning signs"
 
-    words = ", ".join(r["token"] for r in ml["reasons"])
-    reasons.append(f"Model: {ml_score}% phishing" + (f" (key words: {words})" if words else ""))
-
-    return {"verdict": verdict, "score": score, "reasons": reasons}
+    return {
+        "verdict": verdict,
+        "score": score,
+        "reasons": reasons,
+        "model_probability": v2.get("model_probability"),
+        "nb_probability": v2.get("nb_probability"),
+        "lr_probability": v2.get("lr_probability"),
+    }
 
 
 @app.post("/ocr")
@@ -291,5 +308,10 @@ async def ocr_endpoint(file: UploadFile = File(...), email_json: str = Form(None
             raise HTTPException(status_code=400, detail="Not a valid image")
         text, source = read_text(img), "ocr"
 
-    return {"text": text, "clean_text": OCR_MOD.clean_ocr(text), "source": source,
-            **judge(text, email if isinstance(email, dict) else None)}
+    return {
+        "text": text,
+        "clean_text": OCR_MOD.clean_ocr(text),
+        "source": source,
+        **judge(text, email if isinstance(email, dict) else None),
+    }
+
