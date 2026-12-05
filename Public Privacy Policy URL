@@ -1,0 +1,22 @@
+# Privacy Policy for ScammerShield Scanner
+
+**Last Updated:** December 4, 2026
+
+## 1. Overview
+ScammerShield Scanner ("the Extension") helps users detect potential phishing and scam emails in Gmail. Your privacy is important to us, and we only process the minimum data necessary to analyze an email when you explicitly click the **Scan** button.
+
+## 2. Information We Process
+The Extension does **not** run in the background or collect data automatically. Only when you click the **Scan** button on an open Gmail message does the Extension temporarily process:
+* **Email Content & Metadata:** The email's subject line, sender display name/email address, body text, and embedded link URLs.
+* **Tab Screenshot:** A screenshot of the active Gmail tab (used as an OCR fallback if email text cannot be read directly).
+
+## 3. How We Use Information
+* The extracted email data and screenshot are transmitted over encrypted HTTPS solely to our backend analysis server (`https://onrender.com`) to compute a scam risk score and display warning indicators in your popup window.
+* Temporary scan data stored locally via `chrome.storage.local` remains on your device to render the results popup.
+
+## 4. Data Retention & Sharing
+* **No Permanent Storage:** Our backend processes email text and screenshots in memory to return an immediate scan result and does **not** save, log, or build profiles from your emails.
+* **No Third-Party Selling:** We do **not** sell, rent, trade, or transfer user data to third parties, advertisers, or data brokers, nor do we use it for creditworthiness or lending purposes.
+
+## 5. Contact
+If you have questions about this Privacy Policy, please open an issue on our GitHub repository or contact the developer via the Chrome Web Store support tab.
