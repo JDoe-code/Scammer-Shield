@@ -1,4 +1,4 @@
-const API_URL = "http://localhost:8000/ocr";
+const API_URL = "https://scammer-shield.onrender.com/ocr";
 
 const img = document.getElementById("screenshot");
 const resultText = document.getElementById("result-text");
