@@ -46,7 +46,7 @@ Scammer Shield takes a screenshot of your chosen email and forwards it to our OC
 ![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
 
 ## Installation
-- [Download Scammer Shield here]([url](https://chromewebstore.google.com/detail/scammershield-scanner/figllidafdmlgfhoeamkbcelllfcnmlk))
+- [Download Scammer Shield here](https://chromewebstore.google.com/detail/scammershield-scanner/figllidafdmlgfhoeamkbcelllfcnmlk)
 
 ## Local Installation
 - Download the `.zip` file from our Releases section and extract it
